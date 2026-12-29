@@ -34,10 +34,6 @@ npm run preview   # serve the production build
 | Colours and fonts | `src/styles/global.css` |
 | Link preview image | `public/social-preview.png` (1200 × 630) |
 
-**Fill these in before publishing**, in `src/site.ts`: `[ADD EMAIL]`, `[ADD LINKEDIN URL]` and
-`[ADD GITHUB PROFILE URL]`. Until then they show as plain text in the contact section. Once
-filled in, they become links, and the email and copy buttons appear.
-
 In a project file, the text between the `---` lines sets the title, summary, outcome and
 technologies, and the list below it is "My contribution". Add `repo:` or `caseStudy:` with a real
 URL to show a link. Projects with `draft: true` show only in `npm run dev`.

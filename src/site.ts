@@ -13,9 +13,9 @@ export const site = {
   description: 'Mujibullah Khan is a full-stack engineer in Coimbatore, India, building enterprise healthcare software with React.js, TypeScript and Node.js, and AI-powered engineering workflows.',
   location: 'Coimbatore, Tamil Nadu, India',
 
-  email: '[ADD EMAIL]',
-  linkedin: '[ADD LINKEDIN URL]', // e.g. https://www.linkedin.com/in/your-name
-  github: '[ADD GITHUB PROFILE URL]', // e.g. https://github.com/your-name
+  email: 'mujikhan777@gmail.com',
+  linkedin: 'https://www.linkedin.com/in/mujibullah-khan-967335111',
+  github: 'https://github.com/MujiKhan-dev',
 
   // The "Book a call" picker needs the Cloudflare Worker and a Cal.com account (see README).
   // It cannot work on GitHub Pages, so it is off.
