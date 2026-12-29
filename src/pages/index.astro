@@ -64,9 +64,10 @@ const jsonLd = {
   </section>
 
   <section id="about" class="wrap section">
-    <h2>About</h2>
-    <div class="mt-6 max-w-[66ch] space-y-5 text-lg">
-      {site.about.map((para) => <p>{para}</p>)}
+    <h2>{site.about.headline}</h2>
+    <p class="mt-6 max-w-[46ch] font-display text-[1.35rem] sm:text-2xl leading-snug">{site.about.intro}</p>
+    <div class="mt-7 max-w-[66ch] space-y-5 text-lg">
+      {site.about.story.map((p) => <p>{p.label && <strong class="font-semibold">{p.label}{' '}</strong>}{p.text}</p>)}
     </div>
   </section>
 
