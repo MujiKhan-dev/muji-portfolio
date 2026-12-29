@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource-variable/instrument-sans/wght.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The look comes from technical drawing: navy ink on pale drafting film, flat sheets, and
+   dimension lines. Magenta is the dimension colour and is used only for measured results. */
+@theme {
+  /* Snow and night never flip with the theme: they belong to the dark contact panel. */
+  --color-snow: #f1f5f9;
+  --color-night: #15243d;
+
+  --color-paper: #eff3f4;
+  --color-sheet: #ffffff;
+  --color-ink: #15243d;
+  --color-muted: #4c5b70;
+  --color-rule: #c6d0d7;
+  --color-tint: #2347c5;
+  --color-tint-deep: #1b389d;
+  --color-dim: #b4155c;
+  --tint-fill: #2347c5;
+  --on-tint: #fff;
+
+  --font-display: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Dark appearance: the same tokens after dark. Toggled by the `dark` class on <html>. */
+.dark {
+  color-scheme: dark;
+  --color-paper: #0f1b30;
+  --color-sheet: #17263f;
+  --color-ink: #eaf0f6;
+  --color-muted: #a9b7c9;
+  --color-rule: #314360;
+  --color-tint: #a3b8ff;
+  --color-tint-deep: #c0ceff;
+  --color-dim: #ff93bd;
+  --tint-fill: #a3b8ff;
+  --on-tint: #0f1b30;
+}
+
+:root { --spring: cubic-bezier(.2, .8, .2, 1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--color-tint); color: var(--color-paper); }
+  :focus-visible { outline: 3px solid var(--color-tint); outline-offset: 3px; border-radius: 4px; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+  section[id] { scroll-margin-top: 5rem; }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 74rem; margin-inline: auto; padding-inline: 1.25rem; }
+  .section { padding-block: 3.5rem; }
+  .section > h2 { font-size: 2.1rem; font-weight: 700; font-stretch: 88%; }
+  @media (min-width: 640px) {
+    .wrap { padding-inline: 2rem; }
+    .section { padding-block: 5rem; }
+    .section > h2 { font-size: 2.75rem; }
+  }
+
+  .sheet-flat { background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 0.75rem; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.9rem;
+    padding-inline: 1.3rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .btn-tint { background: var(--tint-fill); color: var(--on-tint); }
+  .btn-tint:hover { background: var(--color-tint-deep); }
+  .btn-line { border: 1.5px solid var(--color-ink); }
+  .btn-line:hover { background: var(--color-ink); color: var(--color-paper); }
+  .btn-quiet { border: 1.5px solid rgb(241 245 249 / 0.4); color: var(--color-snow); }
+  .btn-quiet:hover { background: var(--color-snow); color: var(--color-night); }
+
+  .link {
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-tint);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .link:hover { color: var(--color-tint); }
+
+  .points, .points ul { display: grid; gap: 0.45rem; list-style: disc; padding-left: 1.15rem; max-width: 68ch; }
+  .points:has(> ul) { display: block; padding-left: 0; }
+  .points li::marker { color: var(--color-tint); }
+}
+
+/* The dark contact panel, also used by the booking sheet. It always takes the light tint. */
+.glass-dark, .dark .glass-dark {
+  --color-tint: #a3b8ff;
+  --color-tint-deep: #c0ceff;
+  --tint-fill: #a3b8ff;
+  --on-tint: #0f1b30;
+  background: var(--color-night);
+}
+.dark .glass-dark { background: #1c2e4c; }
+
+/* ---- Navigation: a lens slides to whichever section is on screen ---- */
+.tabs { position: relative; display: none; align-items: center; white-space: nowrap; }
+.tabs a { position: relative; z-index: 1; display: inline-flex; align-items: center; height: 2.4rem; padding-inline: 0.8rem; font-size: 0.95rem; font-weight: 500; }
+.tabs a:hover { color: var(--color-tint); }
+.tabs .lens { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; opacity: 0; background: var(--color-tint); transition: translate 350ms var(--spring), width 350ms var(--spring), opacity 200ms ease; }
+@media (min-width: 1024px) { .tabs { display: flex; } }
+
+/* ---- Hero drawing: response times to scale, 0 to 20 seconds across the full width ---- */
+.scale { --pad: clamp(1rem, 3vw, 2rem); padding: var(--pad); }
+.scale .plot { position: relative; padding-block: 0.25rem 2rem; background: repeating-linear-gradient(to right, var(--color-rule) 0 1px, transparent 1px 25%) 0 0 / 100% calc(100% - 1.75rem) no-repeat; }
+.scale .bar { height: clamp(2.25rem, 5vw, 3.5rem); background: var(--color-ink); }
+/* The torn edge says the slowest calls ran past the end of the scale. */
+.scale .bar-before { transform-origin: left; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 25%, 100% 50%, calc(100% - 9px) 75%, 100% 100%, 0 100%); opacity: 0.88; }
+/* 0.3 s of 20 s. */
+.scale .bar-after { width: 1.5%; background: var(--color-dim); }
+.scale .dimension { display: flex; align-items: center; gap: 0.75rem; height: 2.4rem; font-weight: 600; line-height: 1.2; }
+.scale .dimension i { flex: 1; height: 1.5px; background: currentColor; position: relative; }
+/* Slashes at the ends, as on an architect's dimension line. */
+.scale .dimension i:first-child::before, .scale .dimension i:last-child::after { content: ''; position: absolute; top: -6px; width: 1.5px; height: 14px; background: currentColor; rotate: 45deg; }
+.scale .dimension i:last-child::after { right: 0; }
+.scale .dimension span { background: var(--color-sheet); padding-inline: 0.25rem; }
+.scale .ticks { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.scale .ticks span { width: 0; white-space: nowrap; }
+.scale .ticks span:last-child { width: auto; }
+.scale .ticks span:not(:first-child):not(:last-child) { display: flex; justify-content: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .scale .bar-before { animation: draw 1.4s cubic-bezier(.3, 0, .2, 1) 200ms both; }
+}
+@keyframes draw { from { transform: scaleX(0); } }
+
+/* ---- Experience timeline: a line runs down beside the companies ---- */
+.timeline > li { position: relative; padding-left: 1.75rem; padding-bottom: 3rem; }
+.timeline > li:last-child { padding-bottom: 0; }
+.timeline > li::before { content: ''; position: absolute; left: 0; top: 0.5rem; width: 0.8rem; height: 0.8rem; border: 2.5px solid var(--color-tint); border-radius: 50%; }
+.timeline > li:not(:last-child)::after { content: ''; position: absolute; left: calc(0.4rem - 1px); top: 1.6rem; bottom: -0.2rem; width: 2px; background: var(--color-rule); }
+
+/* ---- "My contribution" ---- */
+.more > summary { cursor: pointer; font-weight: 600; width: fit-content; list-style: none; display: flex; align-items: center; gap: 0.45rem; min-height: 2rem; color: var(--color-tint); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary svg { transition: rotate 200ms ease; }
+.more[open] > summary svg { rotate: 90deg; }
+
+/* ---- Booking picker ------------------------------------------------------------------
+   The day and time chips are small panes on the dark contact panel. The script
+   in Booker.astro creates them, so they are styled here and not in that component. */
+.slot {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.07);
+  transition: transform 420ms var(--spring), background-color 150ms ease, border-color 150ms ease;
+}
+.slot:hover { border-color: var(--color-tint); background: rgb(255 255 255 / 0.14); }
+.slot:active { transform: scale(0.95); }
+.slot.is-on {
+  border-color: var(--color-tint);
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+@media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
+
+/* Smooth colour change when switching appearance (added only around the switch). */
+.theme-switching, .theme-switching * { transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .tabs .lens, .more > summary svg { transition: none; }
+}

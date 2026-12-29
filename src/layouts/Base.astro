@@ -1,0 +1,166 @@
+---
+import '../styles/global.css';
+import { site, path } from '../site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = site.description } = Astro.props;
+const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | AI Product Engineer & Senior Full-Stack Developer`;
+// Astro.site is known once SITE_URL is set (the GitHub Pages workflow does it). Until then the
+// tags that need a full address are left out, so they never point at the wrong domain.
+const canonical = Astro.site && new URL(Astro.url.pathname, Astro.site).href;
+const preview = Astro.site && new URL(path('social-preview.png'), Astro.site).href;
+const year = new Date().getFullYear();
+const nav = ['Home', 'About', 'Skills', 'Experience', 'Projects', 'Achievements'].map((label) => ({ label, id: label.toLowerCase() }));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href={path('favicon.svg')} />
+    <meta name="theme-color" content="#eff3f4" />
+    <!-- Set the theme before first paint so there is no flash of the wrong one. -->
+    <script is:inline>
+      (() => {
+        const saved = localStorage.getItem('theme');
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0f1b30' : '#eff3f4';
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {preview && (
+      <>
+        <meta property="og:image" content={preview} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={`${site.name}, ${site.headline}`} />
+      </>
+    )}
+    <meta name="twitter:card" content={preview ? 'summary_large_image' : 'summary'} />
+    <slot name="head" />
+  </head>
+  <body class="min-h-dvh flex flex-col">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:top-3 focus:left-3 bg-ink text-paper px-3 py-2 rounded">Skip to content</a>
+
+    <header id="top" class="sticky top-0 z-40 bg-paper border-b border-rule">
+      <div class="wrap flex items-center justify-between gap-4 h-16">
+        <a href={path()} class="font-display text-lg font-bold whitespace-nowrap">{site.name}</a>
+        <div class="flex items-center gap-2">
+          <nav id="tabs" class="tabs" aria-label="Main">
+            <span class="lens" aria-hidden="true"></span>
+            {nav.map((n) => <a href={path(`#${n.id}`)} data-tab={n.id}>{n.label}</a>)}
+          </nav>
+          <a href={path('#contact')} class="btn btn-tint !hidden sm:!inline-flex !min-h-10 !px-4 text-[0.95rem] lg:ml-2">Contact me</a>
+          <button id="theme-toggle" type="button" aria-label="Switch to dark mode" class="grid place-items-center size-11 cursor-pointer hover:text-tint">
+            <!-- Moon in light mode, sun in dark mode. -->
+            <svg class="size-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+            <svg class="size-5 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+          </button>
+          <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" class="lg:hidden h-11 px-3 -mr-3 font-semibold cursor-pointer">Menu</button>
+        </div>
+      </div>
+      <nav id="menu" hidden aria-label="Main, small screens" class="lg:hidden absolute inset-x-0 top-full bg-paper border-b border-rule max-h-[calc(100dvh-4rem)] overflow-y-auto">
+        <ul class="wrap py-3">
+          {[...nav, { label: 'Contact', id: 'contact' }].map((n) => (
+            <li><a href={path(`#${n.id}`)} class="block py-2.5 text-lg font-medium hover:text-tint">{n.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+    <footer class="wrap pt-4 pb-10 text-sm text-muted">© {year} {site.name}</footer>
+
+    <script>
+      const root = document.documentElement;
+      const toggle = document.getElementById('theme-toggle')!;
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+      const sync = () => {
+        const dark = root.classList.contains('dark');
+        toggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+        meta.content = dark ? '#0f1b30' : '#eff3f4';
+      };
+      const setTheme = (dark: boolean) => {
+        root.classList.add('theme-switching');
+        root.classList.toggle('dark', dark);
+        sync();
+        setTimeout(() => root.classList.remove('theme-switching'), 300);
+      };
+      sync();
+      toggle.addEventListener('click', () => {
+        const dark = !root.classList.contains('dark');
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+        setTheme(dark);
+      });
+      // Follow the system setting until the visitor picks one themselves.
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+        if (!localStorage.getItem('theme')) setTheme(e.matches);
+      });
+
+      // The menu on small screens. Escape, a chosen link or a click elsewhere closes it.
+      const menuBtn = document.getElementById('menu-toggle')!;
+      const menu = document.getElementById('menu')!;
+      const setMenu = (open: boolean) => {
+        menu.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', String(open));
+        menuBtn.textContent = open ? 'Close' : 'Menu';
+      };
+      menuBtn.addEventListener('click', () => setMenu(menu.hidden));
+      menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) setMenu(false); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuBtn.focus(); }
+      });
+      document.addEventListener('click', (e) => {
+        if (!menu.hidden && !(e.target as Element).closest('#menu, #menu-toggle')) setMenu(false);
+      });
+
+      // The lens slides to the link for whichever section is on screen.
+      const tabs = document.getElementById('tabs')!;
+      const lens = tabs.querySelector<HTMLElement>('.lens')!;
+      const links = [...tabs.querySelectorAll<HTMLAnchorElement>('a[data-tab]')];
+      let active: string | null = null;
+      const place = () => {
+        const link = links.find((a) => a.dataset.tab === active);
+        links.forEach((a) => (a === link ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
+        if (!link) return void (lens.style.opacity = '0');
+        const pad = parseFloat(getComputedStyle(link).paddingLeft);
+        lens.style.translate = `${link.offsetLeft + pad}px 0`;
+        lens.style.width = `${link.offsetWidth - 2 * pad}px`;
+        lens.style.opacity = '1';
+      };
+      addEventListener('resize', place);
+      document.fonts.ready.then(place);
+
+      const sections = [...document.querySelectorAll<HTMLElement>('main section[id]')];
+      const seen = new Set<string>();
+      // A section is "on screen" while it covers the middle line of the viewport.
+      const watcher = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) seen.add(entry.target.id);
+          else seen.delete(entry.target.id);
+        }
+        active = sections.find((s) => seen.has(s.id))?.id ?? null;
+        place();
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      sections.forEach((s) => watcher.observe(s));
+    </script>
+  </body>
+</html>

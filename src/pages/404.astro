@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import { path } from '../site';
+---
+<Base title="Page not found">
+  <div class="wrap section">
+    <h1 class="font-bold text-5xl sm:text-7xl">Page not found</h1>
+    <p class="mt-5 text-xl max-w-[44ch]">This page doesn't exist, or it has moved. Everything is on the homepage.</p>
+    <a href={path()} class="btn btn-tint mt-8">Go to the homepage</a>
+  </div>
+</Base>

@@ -1,0 +1,475 @@
+---
+// "Book a call": a sheet that opens from the Book a call button in the contact pane. The
+// visitor picks a day and a time that suits them, then leaves a name and email. Times start in
+// Coimbatore time; the visitor can switch to their own or any other time zone. Cal.com does the
+// calendar work through /api/slots and /api/book (see src/server/).
+//
+// The button that opens it is any element with [data-book-open]. It stays hidden until the
+// API answers, so a missing Cal.com setup never shows a button that leads nowhere.
+// The day and time chips are styled by .slot in global.css, because the script creates them.
+import { site, filled } from '../site';
+const email = filled(site.email);
+---
+<dialog id="call" class="sheet" aria-labelledby="call-title">
+  <div class="sheet-pane glass glass-dark text-snow">
+    <header class="flex items-start justify-between gap-4">
+      <div>
+        <h3 id="call-title" class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Book a call</h3>
+        <p class="mt-1 text-sm text-snow/60" data-tz-note></p>
+      </div>
+      <button type="button" data-close aria-label="Close" class="close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+
+    <!-- Step 1 and 2: pick a day, pick a time. -->
+    <div data-step="pick">
+      <p class="mt-5 text-snow/75">Pick a day and a time that suits you.</p>
+      <label class="mt-4 grid gap-1.5">
+        <span class="text-sm text-snow/70">Time zone</span>
+        <select data-tz class="field"></select>
+      </label>
+      <div data-days class="days mt-4 -mx-1 px-1 flex gap-2 overflow-x-auto pb-2 snap-x" role="listbox" aria-label="Day"></div>
+      <div data-slots class="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2" role="listbox" aria-label="Time"></div>
+      {email && (
+        <p class="mt-4 text-sm text-snow/60">
+          In a hurry? <a href={`mailto:${email}`} class="text-snow/85 underline decoration-tint decoration-2 underline-offset-4 hover:text-snow">Email</a> is the quickest way to reach me.
+        </p>
+      )}
+    </div>
+
+    <!-- Step 3: who you are. -->
+    <form data-step="form" class="mt-5 grid gap-4" hidden novalidate>
+      <p class="text-lg">
+        <span data-chosen class="font-semibold"></span>
+        <button type="button" data-back class="ml-2 text-sm text-snow/60 underline decoration-tint decoration-2 underline-offset-4 hover:text-snow cursor-pointer">change</button>
+      </p>
+      <label class="grid gap-1.5">
+        <span class="text-sm text-snow/70">Your name</span>
+        <input name="name" required maxlength="100" autocomplete="name" class="field" />
+      </label>
+      <label class="grid gap-1.5">
+        <span class="text-sm text-snow/70">Email, for the invite</span>
+        <input name="email" type="email" required maxlength="200" autocomplete="email" class="field" />
+      </label>
+      <label class="grid gap-1.5">
+        <span class="text-sm text-snow/70">What would you like to talk about? <span class="text-snow/45">(optional)</span></span>
+        <textarea name="notes" rows="3" maxlength="1000" class="field resize-y"></textarea>
+      </label>
+      <!-- Honeypot: hidden from people, irresistible to bots. -->
+      <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-0 w-0 opacity-0" />
+      <!-- Cloudflare Turnstile, when it's set up. It stays invisible unless it needs a click. -->
+      <div data-turnstile></div>
+      <div class="flex flex-wrap items-center gap-4">
+        <button type="submit" class="btn btn-tint disabled:opacity-60 cursor-pointer">Confirm the call</button>
+        <p data-error class="text-sm text-tint" role="alert"></p>
+      </div>
+    </form>
+
+    <!-- Step 4: done. -->
+    <div data-step="done" class="mt-5" hidden>
+      <p class="font-display text-2xl sm:text-3xl font-semibold">You're booked. <span class="text-tint">Talk soon.</span></p>
+      <p class="mt-3 text-snow/75" data-done-text></p>
+      <a data-meeting class="mt-4 inline-block underline decoration-tint decoration-2 underline-offset-4" target="_blank" rel="noopener" hidden>Join link</a>
+    </div>
+
+    <p data-status class="mt-4 text-sm text-snow/60" aria-live="polite"></p>
+  </div>
+</dialog>
+
+<style>
+  /* The sheet rises on a spring and settles; closing reverses it. Only transform and opacity
+     move, so the browser can run it at the display's full refresh rate. */
+  .sheet {
+    border: 0;
+    padding: 0;
+    margin: auto;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+    width: min(44rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: none;
+    opacity: 0;
+    transform: translateY(28px) scale(0.955);
+    transition:
+      opacity 240ms ease,
+      transform 560ms var(--spring),
+      overlay 560ms allow-discrete,
+      display 560ms allow-discrete;
+    will-change: transform, opacity;
+  }
+  .sheet[open] { opacity: 1; transform: none; }
+  /* The sheet takes focus when it opens; the ring belongs on its controls, not on the sheet. */
+  .sheet:focus, .sheet:focus-visible { outline: none; }
+  @starting-style { .sheet[open] { opacity: 0; transform: translateY(28px) scale(0.955); } }
+
+  .sheet::backdrop {
+    background: rgb(4 6 14 / 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 320ms ease, overlay 320ms allow-discrete, display 320ms allow-discrete;
+  }
+  .sheet[open]::backdrop { opacity: 1; }
+  @starting-style { .sheet[open]::backdrop { opacity: 0; } }
+
+  .sheet-pane {
+    border-radius: 2rem;
+    padding: 1.6rem 1.5rem 1.4rem;
+    max-height: min(46rem, calc(100dvh - 2rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  @media (min-width: 640px) { .sheet-pane { padding: 2.2rem 2.4rem 2rem; } }
+
+  /* On a phone it is a bottom sheet, the way iOS presents one. */
+  @media (max-width: 639px) {
+    .sheet { width: 100vw; margin: auto 0 0; transform: translateY(100%); }
+    @starting-style { .sheet[open] { opacity: 1; transform: translateY(100%); } }
+    .sheet-pane { border-radius: 2rem 2rem 0 0; max-height: 90dvh; padding-bottom: max(1.4rem, env(safe-area-inset-bottom)); }
+  }
+
+  .close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+    cursor: pointer;
+    transition: transform 320ms var(--spring), background-color 150ms ease;
+  }
+  .close:hover { background: rgb(255 255 255 / 0.2); }
+  .close:active { transform: scale(0.9); }
+  .close svg { width: 1rem; height: 1rem; }
+
+  /* Each step fades up into place when it takes over. */
+  [data-step]:not([hidden]) { animation: step-in 420ms var(--spring) both; }
+  @keyframes step-in { from { opacity: 0; transform: translateY(10px); } }
+
+  /* Fields are shallow wells in the glass. */
+  .field {
+    background: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.04));
+    border: 1px solid rgb(255 255 255 / 0.16);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+    border-radius: 14px;
+    padding: 0.7rem 0.95rem;
+    color: var(--color-snow);
+  }
+  /* The time zone menu is a field with a chevron. Its list is drawn by the system, in dark. */
+  select.field {
+    appearance: none;
+    width: 100%;
+    padding-right: 2.5rem;
+    color-scheme: dark;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f6fa' stroke-opacity='.7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.85rem center / 1rem,
+      linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.04));
+  }
+  select.field option { background: var(--color-night); color: var(--color-snow); }
+
+  /* The row of days scrolls sideways by touch, trackpad or wheel, with no scroll bar drawn. */
+  .days { scrollbar-width: none; }
+  .days::-webkit-scrollbar { display: none; }
+
+  .field:focus { outline: none; border-color: var(--color-tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-tint) 30%, transparent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet, .sheet::backdrop, .close { transition: none; }
+    .sheet, .sheet[open] { transform: none; }
+    [data-step]:not([hidden]) { animation: none; }
+  }
+</style>
+
+<script>
+  const sheet = document.getElementById('call') as HTMLDialogElement;
+  const openers = [...document.querySelectorAll<HTMLElement>('[data-book-open]')];
+  const $ = <T extends HTMLElement>(sel: string) => sheet.querySelector<T>(sel)!;
+  const daysEl = $('[data-days]');
+  const slotsEl = $('[data-slots]');
+  const form = $<HTMLFormElement>('[data-step="form"]');
+  const status = $('[data-status]');
+  const errorEl = $('[data-error]');
+
+  const tzEl = $<HTMLSelectElement>('[data-tz]');
+
+  // Times start in my time zone. The visitor can switch to theirs, or to any other.
+  const HOME = 'Asia/Kolkata';
+  const HOME_NAME = 'Coimbatore';
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const offset = (zone: string) =>
+    new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' })
+      .formatToParts(Date.now()).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const label = (zone: string) => zone.replace(/_/g, ' ');
+
+  let tz = HOME;
+  /** True when the chosen zone is on Coimbatore time, so there is no second time to show. */
+  let sameZone = true;
+
+  const fmt = (opts: Intl.DateTimeFormatOptions, zone: string) => new Intl.DateTimeFormat(undefined, { timeZone: zone, ...opts });
+  const clock: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+  const timeHome = fmt(clock, HOME);
+  let timeLocal = timeHome;
+  let dayName: Intl.DateTimeFormat;
+  let dayNum: Intl.DateTimeFormat;
+  let full: Intl.DateTimeFormat;
+
+  function setZone(zone: string) {
+    tz = zone;
+    sameZone = offset(tz) === offset(HOME);
+    timeLocal = fmt(clock, tz);
+    dayName = fmt({ weekday: 'short' }, tz);
+    dayNum = fmt({ day: 'numeric', month: 'short' }, tz);
+    full = fmt({ weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }, tz);
+    $('[data-tz-note]').textContent = sameZone
+      ? `Times are in ${HOME_NAME} time.`
+      : `Times are in ${label(tz)} time, with ${HOME_NAME} time below.`;
+  }
+  setZone(HOME);
+
+  // The menu is short on purpose: Coimbatore, the visitor's own zone, then a few well-known cities.
+  const CITIES: [zone: string, name: string][] = [
+    ['America/Los_Angeles', 'Los Angeles'],
+    ['America/Chicago', 'Chicago'],
+    ['America/New_York', 'New York'],
+    ['America/Sao_Paulo', 'São Paulo'],
+    ['Europe/London', 'London'],
+    ['Europe/Berlin', 'Berlin'],
+    ['Asia/Dubai', 'Dubai'],
+    ['Asia/Singapore', 'Singapore'],
+    ['Asia/Tokyo', 'Tokyo'],
+    ['Australia/Sydney', 'Sydney'],
+  ];
+  const gmt = (zone: string) =>
+    new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(Date.now()).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const option = (zone: string, text: string) => new Option(`${text} (${gmt(zone)})`, zone);
+  tzEl.append(option(HOME, `${HOME_NAME}, India`));
+  if (local !== HOME) tzEl.append(option(local, `Your time: ${label(local.split('/').pop()!)}`));
+  tzEl.append(...CITIES.filter(([zone]) => zone !== HOME && zone !== local).map(([zone, name]) => option(zone, name)));
+
+  tzEl.addEventListener('change', async () => {
+    setZone(tzEl.value);
+    status.textContent = 'Loading times…';
+    if (!(await load())) status.textContent = 'Couldn’t load times. Try again in a moment.';
+  });
+
+  let days: Record<string, string[]> = {};
+  let chosen: string | null = null;
+  let loadedAt = 0;
+  let booked = false;
+
+  // Cloudflare Turnstile: on only when /api/slots hands over a site key. Its script loads
+  // the first time the sheet opens, and its token goes with the booking.
+  interface Turnstile {
+    render(el: HTMLElement, opts: Record<string, unknown>): string;
+    reset(id: string): void;
+  }
+  let siteKey: string | null = null;
+  let turnstileScript: Promise<Turnstile> | null = null;
+  let widget: string | null = null;
+  let token = '';
+
+  function loadTurnstile() {
+    turnstileScript ??= new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.onload = () => resolve((window as unknown as { turnstile: Turnstile }).turnstile);
+      s.onerror = () => { turnstileScript = null; reject(); };
+      document.head.append(s);
+    });
+    return turnstileScript;
+  }
+
+  async function showTurnstile() {
+    if (!siteKey || widget) return;
+    try {
+      const ts = await loadTurnstile();
+      widget ??= ts.render($('[data-turnstile]'), {
+        sitekey: siteKey,
+        action: 'book',
+        theme: 'dark',
+        appearance: 'interaction-only',
+        callback: (t: string) => { token = t; },
+        'expired-callback': () => { token = ''; },
+        'error-callback': () => { token = ''; },
+      });
+    } catch {
+      // Blocked or offline: the booking will say it couldn't confirm, with email as the way out.
+    }
+  }
+
+  /** Tokens work once, so get a fresh one after each try. */
+  function resetTurnstile() {
+    token = '';
+    if (widget) turnstileScript?.then((ts) => ts.reset(widget!));
+  }
+
+  const show = (step: 'pick' | 'form' | 'done') => {
+    sheet.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => (el.hidden = el.dataset.step !== step));
+  };
+
+  const pill = 'slot snap-start shrink-0 px-4 py-2.5 text-left cursor-pointer';
+
+  function renderDays(active: string) {
+    daysEl.replaceChildren(...Object.keys(days).map((day) => {
+      const d = new Date(days[day][0]);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(day === active));
+      b.className = `${pill} ${day === active ? 'is-on' : ''}`;
+      b.innerHTML = `<span class="block text-xs opacity-70">${dayName.format(d)}</span><span class="block font-semibold">${dayNum.format(d)}</span>`;
+      b.onclick = () => { renderDays(day); renderSlots(day); };
+      return b;
+    }));
+  }
+
+  function renderSlots(day: string) {
+    slotsEl.replaceChildren(...days[day].map((iso) => {
+      const d = new Date(iso);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      // Small type on a phone, and never wrapped: three chips share a narrow row there.
+      b.className = 'slot px-2 sm:px-3 py-2.5 text-left whitespace-nowrap cursor-pointer';
+      b.title = sameZone ? '' : `${timeHome.format(d)} in ${HOME_NAME}`;
+      b.innerHTML = `<span class="block text-sm sm:text-base font-semibold tabular-nums">${timeLocal.format(d)}</span>` +
+        (sameZone ? '' : `<span class="block text-[0.6875rem] sm:text-xs text-snow/55 tabular-nums">${timeHome.format(d)}<span class="max-sm:hidden"> in ${HOME_NAME}</span></span>`);
+      b.onclick = () => choose(iso);
+      return b;
+    }));
+  }
+
+  function choose(iso: string) {
+    chosen = iso;
+    const d = new Date(iso);
+    $('[data-chosen]').textContent = full.format(d) + (sameZone ? '' : ` · ${timeHome.format(d)} in ${HOME_NAME}`);
+    errorEl.textContent = '';
+    show('form');
+    showTurnstile();
+    form.querySelector<HTMLInputElement>('input[name="name"]')!.focus();
+  }
+
+  $('[data-back]').onclick = () => show('pick');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    if (!data.name.trim()) return void (errorEl.textContent = 'Please add your name.');
+    if (!form.querySelector<HTMLInputElement>('input[name="email"]')!.checkValidity() || !data.email) {
+      return void (errorEl.textContent = 'That email doesn’t look right.');
+    }
+    if (siteKey && !token) {
+      showTurnstile();
+      return void (errorEl.textContent = 'Checking you’re not a bot. Try again in a moment.');
+    }
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    button.disabled = true;
+    button.textContent = 'Booking…';
+    errorEl.textContent = '';
+    try {
+      const res = await fetch('/api/book', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...data, start: chosen, timeZone: tz, ...(token ? { turnstile: token } : {}) }),
+      });
+      resetTurnstile();
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (body.error === 'slot_taken') {
+          errorEl.textContent = 'Someone just took that time. Pick another one?';
+          await load();
+        } else if (body.error === 'rate_limited') {
+          errorEl.textContent = 'That’s a lot of tries. Wait a minute, then try again.';
+        } else if (body.error === 'verification') {
+          errorEl.textContent = 'Couldn’t confirm you’re not a bot. Try again, or email me.';
+        } else {
+          errorEl.textContent = 'Booking didn’t go through. Try again, or email me.';
+        }
+        return;
+      }
+      $('[data-done-text]').textContent =
+        `${full.format(new Date(chosen!))}. The calendar invite is on its way to ${data.email}.`;
+      if (body.meetingUrl) {
+        const a = $<HTMLAnchorElement>('[data-meeting]');
+        a.href = body.meetingUrl;
+        a.hidden = false;
+      }
+      booked = true;
+      show('done');
+      // The wallpaper swells for a moment.
+      window.dispatchEvent(new CustomEvent('bg:burst'));
+    } catch {
+      errorEl.textContent = 'Couldn’t reach the server. Try again, or email me.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Confirm the call';
+    }
+  });
+
+  /** Fetch free times. Returns false when booking isn't available at all. */
+  async function load() {
+    const zone = tz;
+    let fresh: Record<string, string[]>;
+    try {
+      const res = await fetch(`/api/slots?timeZone=${encodeURIComponent(zone)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const out = await res.json();
+      fresh = out.days ?? {};
+      siteKey = typeof out.turnstile === 'string' ? out.turnstile : null;
+    } catch {
+      return false;
+    }
+    // The visitor switched zones again while this was loading: the later answer wins.
+    if (zone !== tz) return true;
+    days = fresh;
+    loadedAt = Date.now();
+    const first = Object.keys(days)[0];
+    if (!first) {
+      daysEl.replaceChildren();
+      slotsEl.replaceChildren();
+      status.textContent = 'No free times in the next few weeks. Email me and we’ll find one.';
+      return true;
+    }
+    status.textContent = '';
+    renderDays(first);
+    renderSlots(first);
+    return true;
+  }
+
+  function open() {
+    if (sheet.open) return;
+    if (!booked) show('pick');
+    sheet.showModal();
+    // Fetch the Turnstile script now, so it's ready by the time a time is picked.
+    if (siteKey) loadTurnstile().catch(() => {});
+    // Free times go stale: refresh them if the page has been open a while.
+    if (!booked && Date.now() - loadedAt > 60_000) load();
+  }
+  const close = () => sheet.close();
+
+  // A mouse wheel moves the row of days sideways, since it has no scroll bar to drag.
+  daysEl.addEventListener('wheel', (e) => {
+    if (e.deltaX || !e.deltaY || daysEl.scrollWidth <= daysEl.clientWidth) return;
+    e.preventDefault();
+    daysEl.scrollLeft += e.deltaY;
+  }, { passive: false });
+
+  openers.forEach((b) => b.addEventListener('click', open));
+  $('[data-close]').addEventListener('click', close);
+  // A click on the dimmed page behind the sheet closes it.
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
+
+  // The button only appears once booking is known to work. A link to #call opens the sheet.
+  load().then((ok) => {
+    if (!ok) return;
+    openers.forEach((b) => (b.hidden = false));
+    if (location.hash === '#call') open();
+  });
+</script>

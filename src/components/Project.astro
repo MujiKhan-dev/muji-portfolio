@@ -1,0 +1,40 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+
+interface Props { entry: CollectionEntry<'work'> }
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+---
+<article class:list={['sheet-flat p-6 sm:p-8 flex flex-col', d.featured ? 'md:col-span-2' : 'md:last:col-span-2']}>
+  <div class:list={[d.featured && 'lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-14']}>
+    <div>
+      <h3 class:list={['font-semibold', d.featured ? 'text-2xl sm:text-4xl' : 'text-[1.4rem]']}>{d.title}</h3>
+      {d.status && <p class="mt-2 text-sm font-semibold text-tint">{d.status}</p>}
+      <p class="mt-3 max-w-[62ch]">{d.summary}</p>
+      <p class="mt-4 max-w-[62ch]"><strong class="font-semibold">Outcome:</strong> {d.outcome}</p>
+      <p class="mt-4 text-[0.95rem] text-muted"><span class="sr-only">Technologies: </span>{d.stack.join(', ')}</p>
+      {(d.repo || d.caseStudy) && (
+        <p class="mt-4 flex gap-5">
+          {d.repo && <a class="link" href={d.repo}>View code<span class="sr-only">: {d.title}</span></a>}
+          {d.caseStudy && <a class="link" href={d.caseStudy}>Case study<span class="sr-only">: {d.title}</span></a>}
+        </p>
+      )}
+    </div>
+    {d.featured && (
+      <div class="mt-6 lg:mt-1">
+        <h4 class="font-semibold">My contribution</h4>
+        <div class="points mt-3"><Content /></div>
+      </div>
+    )}
+  </div>
+  {!d.featured && (
+    <details class="more mt-auto pt-4">
+      <summary>
+        <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5l6 5.5-6 5.5" /></svg>
+        My contribution<span class="sr-only"> to {d.title}</span>
+      </summary>
+      <div class="points mt-2"><Content /></div>
+    </details>
+  )}
+</article>

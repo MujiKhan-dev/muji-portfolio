@@ -1,0 +1,199 @@
+---
+import Base from '../layouts/Base.astro';
+import { site, filled, path, type IconName } from '../site';
+import { getWork } from '../lib';
+import { skills } from '../data/skills';
+import { experience, earlier, education } from '../data/experience';
+import { achievements } from '../data/achievements';
+import Icon from '../components/Icon.astro';
+import Booker from '../components/Booker.astro';
+import Project from '../components/Project.astro';
+import ResponseScale from '../components/ResponseScale.astro';
+
+const work = await getWork();
+const email = filled(site.email);
+const profiles = ([
+  { label: 'LinkedIn', icon: 'linkedin', value: site.linkedin },
+  { label: 'GitHub', icon: 'github', value: site.github },
+] satisfies { label: string; icon: IconName; value: string }[]).map((p) => ({ ...p, href: filled(p.value) }));
+const live = profiles.filter((p) => p.href);
+const contacts = [
+  { label: 'Email', icon: 'mail' as const, value: site.email, href: email && `mailto:${email}` },
+  ...profiles,
+  { label: 'Location', icon: 'pin' as const, value: site.location, href: '' },
+];
+
+// Structured data for search engines and AI assistants. Everything comes from site.ts and data/.
+const home = Astro.site && new URL(path(), Astro.site).href;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  ...(home && { url: home }),
+  mainEntity: {
+    '@type': 'Person',
+    name: site.name,
+    description: site.description,
+    ...(home && { url: home }),
+    homeLocation: { '@type': 'Place', name: site.location },
+    alumniOf: { '@type': 'CollegeOrUniversity', name: 'KCG College of Technology' },
+    knowsAbout: ['Full-stack development', 'React.js', 'TypeScript', 'Node.js', 'Data structures and algorithms', 'Performance optimisation', 'AI engineering', 'Workflow automation', 'AWS'],
+    ...(live.length > 0 && { sameAs: live.map((p) => p.href) }),
+  },
+};
+---
+<Base>
+  <script type="application/ld+json" slot="head" is:inline set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+
+  <section id="home" class="wrap pt-10 sm:pt-14 pb-10">
+    <h1 class="font-extrabold [font-stretch:80%] !leading-[0.9] !tracking-[-0.035em] text-[clamp(3.6rem,11.4vw,9rem)]">{site.name}</h1>
+    <p class="mt-5 text-lg sm:text-xl font-semibold text-tint">
+      {site.headline.split(' | ').map((part, i) => <>{i > 0 && <span class="sr-only sm:not-sr-only sm:!mx-2" set:text=" | " />}<span class="block sm:inline">{part}</span></>)}
+    </p>
+    <div class="mt-5 grid gap-x-14 gap-y-7 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+      <p class="font-display text-[1.45rem] sm:text-[1.75rem] leading-snug max-w-[34ch] sm:max-w-[40ch]">{site.intro}</p>
+      <div>
+        <p class="text-muted max-w-[58ch]">{site.support}</p>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <a href="#projects" class="btn btn-tint">Explore projects</a>
+          <a href="#contact" class="btn btn-line">Contact me</a>
+          {live.map((p) => (
+            <a href={p.href} aria-label={p.label} class="grid place-items-center size-11 hover:text-tint"><Icon name={p.icon} /></a>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div class="mt-10"><ResponseScale /></div>
+  </section>
+
+  <section id="about" class="wrap section">
+    <h2>About</h2>
+    <div class="mt-6 max-w-[66ch] space-y-5 text-lg">
+      {site.about.map((para) => <p>{para}</p>)}
+    </div>
+  </section>
+
+  <section id="skills" class="wrap section">
+    <h2>Technical skills</h2>
+    <dl class="mt-7 border-t border-rule">
+      {skills.map((row) => (
+        <div class="grid gap-x-10 gap-y-1 border-b border-rule py-4 md:grid-cols-[17rem_1fr]">
+          <dt class="font-semibold">{row.group}</dt>
+          <dd><ul class="flex flex-wrap gap-x-6 gap-y-1">{row.items.map((s) => <li>{s}</li>)}</ul></dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section id="experience" class="wrap section">
+    <h2>Experience</h2>
+    <ol class="timeline mt-8">
+      {experience.map((job) => (
+        <li>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-6">
+            <h3 class="text-2xl font-semibold">{job.company}</h3>
+            <p class="text-muted">{job.dates}</p>
+          </div>
+          {job.roles.map((role) => (
+            <div class="mt-5 grid gap-x-10 gap-y-2 md:grid-cols-[17rem_1fr]">
+              <div>
+                <h4 class="font-semibold">{role.title}</h4>
+                {role.dates && <p class="text-[0.95rem] text-muted">{role.dates}</p>}
+              </div>
+              {role.points.length > 0 && <ul class="points">{role.points.map((p) => <li>{p}</li>)}</ul>}
+            </div>
+          ))}
+        </li>
+      ))}
+    </ol>
+
+    <div class="mt-14 grid gap-10 border-t border-rule pt-8 md:grid-cols-2">
+      <div>
+        <h3 class="text-xl font-semibold">Education</h3>
+        <p class="mt-3 font-medium">{education.degree}</p>
+        <p class="text-muted">{education.school}, {education.dates}</p>
+      </div>
+      <div>
+        <h3 class="text-xl font-semibold">Before software</h3>
+        <ul class="mt-3 space-y-3">
+          {earlier.map((e) => (
+            <li>
+              <p class="font-medium">{e.title}</p>
+              {e.where && <p class="text-muted">{e.where}</p>}
+              <p class="text-muted">{e.dates}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="projects" class="wrap section">
+    <h2>Featured projects</h2>
+    <div class="mt-7 grid gap-5 md:grid-cols-2">
+      {work.map((entry) => <Project entry={entry} />)}
+    </div>
+  </section>
+
+  <section id="achievements" class="wrap section">
+    <h2>Engineering achievements</h2>
+    <ul class="mt-7 border-t border-rule">
+      {achievements.map((a) => (
+        <li class="grid gap-x-10 gap-y-3 border-b border-rule py-7 md:grid-cols-[17rem_1fr]">
+          <p class="text-dim">
+            <span class="block font-display text-5xl font-bold leading-none tracking-tight">{a.figure}</span>
+            <span class="mt-1.5 block font-semibold">{a.unit}</span>
+          </p>
+          <div>
+            <h3 class="text-xl font-semibold">{a.title}</h3>
+            <p class="mt-2 max-w-[68ch]">{a.text}</p>
+            {a.ongoing && <p class="mt-2 max-w-[68ch] font-semibold">{a.ongoing}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="contact" class="wrap section">
+    <div class="glass-dark rounded-xl text-snow px-6 sm:px-12 py-10 sm:py-14 grid gap-10 lg:grid-cols-[1fr_1.1fr]">
+      <div>
+        <h2 class="text-3xl sm:text-[2.75rem] font-bold [font-stretch:88%]">Contact</h2>
+        <p class="mt-4 max-w-[42ch] text-snow/85">For AI product engineering, senior software and full-stack roles, or to talk through any of the work above.</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          {email && <a href={`mailto:${email}`} class="btn btn-tint">Email me</a>}
+          {email && <button type="button" data-copy-email={email} class="btn btn-quiet cursor-pointer"><span aria-live="polite">Copy address</span></button>}
+          {/* Shown by Booker.astro once the booking API answers. */}
+          {site.booking && <button type="button" data-book-open hidden class="btn btn-quiet cursor-pointer">Book a call</button>}
+        </div>
+      </div>
+      <dl class="border-t border-snow/20">
+        {contacts.map((c) => (
+          <div class="flex items-center gap-4 border-b border-snow/20 py-4">
+            <Icon name={c.icon} class="size-5 shrink-0 text-tint" />
+            <dt class="w-20 shrink-0 text-snow/75">{c.label}</dt>
+            <dd class="min-w-0 font-medium [overflow-wrap:anywhere]">
+              {c.href ? <a class="link" href={c.href}>{c.value.replace(/^https?:\/\/(www\.)?/, '')}</a> : c.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    {site.booking && <Booker />}
+  </section>
+</Base>
+
+<script>
+  // Copy the email address, and say so on the button for a moment.
+  const copyBtn = document.querySelector<HTMLButtonElement>('[data-copy-email]');
+  const copyLabel = copyBtn?.querySelector('span');
+  let copyTimer: number | undefined;
+  copyBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(copyBtn.dataset.copyEmail!);
+      copyLabel!.textContent = 'Copied';
+    } catch {
+      copyLabel!.textContent = 'Couldn’t copy';
+    }
+    clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(() => (copyLabel!.textContent = 'Copy address'), 2000);
+  });
+</script>

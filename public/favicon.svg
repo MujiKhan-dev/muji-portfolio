@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="10" fill="#15243d"/>
+  <!-- An M between the two ends of a dimension line. -->
+  <path d="M17 40V14l15 17 15-17v26" fill="none" stroke="#f1f5f9" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13 52h38M10 55l6-6M48 55l6-6" stroke="#ff93bd" stroke-width="3" stroke-linecap="round"/>
+</svg>
