@@ -8,7 +8,6 @@ import { achievements } from '../data/achievements';
 import Icon from '../components/Icon.astro';
 import Booker from '../components/Booker.astro';
 import Project from '../components/Project.astro';
-import ResponseScale from '../components/ResponseScale.astro';
 
 const work = await getWork();
 const email = filled(site.email);
@@ -44,7 +43,7 @@ const jsonLd = {
 <Base>
   <script type="application/ld+json" slot="head" is:inline set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
 
-  <section id="home" class="wrap pt-10 sm:pt-14 pb-10">
+  <section id="home" class="wrap pt-10 sm:pt-20 pb-10 sm:pb-16">
     <h1 class="font-extrabold [font-stretch:80%] !leading-[0.9] !tracking-[-0.035em] text-[clamp(3.6rem,11.4vw,9rem)]">{site.name}</h1>
     <p class="mt-5 text-lg sm:text-xl font-semibold text-tint">
       {site.headline.split(' | ').map((part, i) => <>{i > 0 && <span class="sr-only sm:not-sr-only sm:!mx-2" set:text=" | " />}<span class="block sm:inline">{part}</span></>)}
@@ -62,7 +61,6 @@ const jsonLd = {
         </div>
       </div>
     </div>
-    <div class="mt-10"><ResponseScale /></div>
   </section>
 
   <section id="about" class="wrap section">

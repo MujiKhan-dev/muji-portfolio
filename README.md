@@ -31,7 +31,6 @@ npm run preview   # serve the production build
 | Work history, education | `src/data/experience.ts` |
 | Achievements | `src/data/achievements.ts` |
 | Projects | one Markdown file each in `src/content/work/` |
-| Hero chart | `src/components/ResponseScale.astro` |
 | Colours and fonts | `src/styles/global.css` |
 | Link preview image | `public/social-preview.png` (1200 × 630) |
 
